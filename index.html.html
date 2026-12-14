@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Memory Match</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --felt:#1d5b4b; --felt-dark:#164739; --ink:#14231f; --paper:#fbf8f0;
+  --back:#b73a32; --p1:#f4c542; --p2:#8fd0f0; --soft:#b9d3ca;
+}
+*{box-sizing:border-box;}
+body{
+  margin:0; min-height:100vh; background:var(--felt); color:var(--paper);
+  font-family:'Bricolage Grotesque',system-ui,sans-serif;
+  padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);
+}
+button,input{font:inherit;}
+button{cursor:pointer;}
+:focus-visible{outline:3px solid var(--p1); outline-offset:2px;}
+[hidden]{display:none !important;}
+.screen{display:none; max-width:920px; margin:0 auto; padding:16px 16px 24px;}
+.screen.active{display:block;}
+h1,h2{margin:0; font-weight:800; line-height:1.1;}
+
+.btn{border:2px solid rgba(251,248,240,.45); background:transparent; color:var(--paper); border-radius:6px; padding:8px 14px; font-weight:600; font-size:14px;}
+.btn:hover{border-color:var(--paper);}
+.btn.solid{background:var(--paper); border-color:var(--paper); color:var(--ink);}
+
+/* menu */
+#screen-menu{max-width:440px; padding-top:28px;}
+#screen-menu h1{font-size:clamp(40px,12vw,56px); letter-spacing:-.02em;}
+.lead{color:var(--soft); margin:8px 0 24px;}
+.seg{display:grid; grid-template-columns:1fr 1fr; background:var(--felt-dark); border-radius:8px; padding:4px; margin-bottom:16px;}
+.seg button{border:0; border-radius:5px; background:transparent; color:var(--soft); padding:10px; font-weight:600;}
+.seg button[aria-pressed="true"]{background:var(--paper); color:var(--ink);}
+.names{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:18px;}
+.names.one{grid-template-columns:1fr;}
+.names label{font-size:13px; color:var(--soft); display:block;}
+.names input{width:100%; margin-top:4px; padding:9px 10px; border-radius:6px; border:0; border-bottom:5px solid var(--p1); background:var(--paper); color:var(--ink); font-weight:600;}
+.names label+label input{border-bottom-color:var(--p2);}
+fieldset{border:0; padding:0; margin:0 0 20px;}
+legend{font-size:13px; color:var(--soft); margin-bottom:4px; padding:0;}
+.size{display:flex; align-items:center; gap:12px; padding:11px 2px; border-bottom:1px solid rgba(251,248,240,.16); cursor:pointer;}
+.size input{accent-color:var(--p1); width:17px; height:17px; margin:0;}
+.size b{font-weight:600; flex:1;}
+.size span{color:var(--soft); font-size:14px;}
+.start{width:100%; padding:14px; font-size:17px; font-weight:800;}
+.links{display:flex; gap:10px; margin-top:12px;}
+.links .btn{flex:1;}
+
+/* game */
+.bar{display:flex; gap:8px; align-items:center; margin-bottom:12px;}
+.bar .spacer{flex:1;}
+.players{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+.player{--c:var(--p1); background:var(--felt-dark); border:3px solid transparent; border-radius:10px; padding:8px 12px; display:flex; align-items:center; justify-content:space-between; gap:8px; transition:background .2s,color .2s;}
+.player.two{--c:var(--p2);}
+.player .who{min-width:0; border-left:5px solid var(--c); padding-left:8px;}
+.player .name{font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.player .wins{font-size:12px; opacity:.75;}
+.player .pts{font-size:34px; font-weight:800; line-height:1;}
+.player.turn{background:var(--c); color:var(--ink); border-color:var(--paper);}
+.player.turn .who{border-left-color:var(--ink);}
+.solo{display:flex; justify-content:space-around; background:var(--felt-dark); border-radius:10px; padding:8px; text-align:center;}
+.solo b{display:block; font-size:22px; line-height:1.1; font-variant-numeric:tabular-nums;}
+.solo span{font-size:12px; color:var(--soft);}
+.status{text-align:center; font-weight:600; margin:10px 0; min-height:1.3em;}
+
+/* cards */
+.board{display:grid; gap:var(--gap,8px); justify-content:center; perspective:900px;}
+.card{position:relative; aspect-ratio:3/4; border:0; padding:0; background:none; transform-style:preserve-3d; transition:transform .35s ease;}
+.card.flipped{transform:rotateY(180deg);}
+.face{position:absolute; inset:0; border-radius:8%; backface-visibility:hidden; -webkit-backface-visibility:hidden; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 0 rgba(0,0,0,.3);}
+.back{background:var(--back) repeating-linear-gradient(45deg,transparent 0 6px,rgba(251,248,240,.16) 6px 8px); border:3px solid var(--paper);}
+.card:hover:not(.flipped) .back{filter:brightness(1.12);}
+.front{background:var(--paper); transform:rotateY(180deg); font-size:var(--sym,28px); line-height:1;}
+/* matched cards leave the table; the empty slot stays so nothing shifts */
+.card.gone{animation:leave .45s ease forwards; pointer-events:none;}
+@keyframes leave{
+  35%{transform:rotateY(180deg) scale(1.12); opacity:1;}
+  100%{transform:rotateY(180deg) translateY(-30px) scale(.4); opacity:0; visibility:hidden;}
+}
+.card.miss .front{box-shadow:0 0 0 3px var(--back);}
+
+/* dialogs and lists */
+.overlay{position:fixed; inset:0; background:rgba(8,28,22,.78); display:none; align-items:center; justify-content:center; padding:16px; z-index:10;}
+.overlay.active{display:flex;}
+.modal{background:var(--paper); color:var(--ink); border-radius:12px; padding:24px; width:100%; max-width:380px; text-align:center;}
+.modal p{margin:8px 0 18px; white-space:pre-line;}
+.modal .row{display:flex; flex-wrap:wrap; gap:8px; justify-content:center;}
+.modal .btn{color:var(--ink); border-color:rgba(20,35,31,.35);}
+.modal .btn.solid{background:var(--ink); border-color:var(--ink); color:var(--paper);}
+table{width:100%; border-collapse:collapse; font-size:14px;}
+th,td{text-align:left; padding:9px 6px; border-bottom:1px solid rgba(251,248,240,.16);}
+th{color:var(--soft); font-weight:600;}
+.tabs{display:flex; flex-wrap:wrap; gap:8px; margin:16px 0;}
+.tabs [aria-pressed="true"]{background:var(--paper); color:var(--ink);}
+.ach{padding:12px 2px; border-bottom:1px solid rgba(251,248,240,.16); display:flex; justify-content:space-between;}
+.ach.locked{opacity:.5;}
+@media (prefers-reduced-motion:reduce){.card{transition:none;} .card.gone{animation:none; visibility:hidden;}}
+</style>
+</head>
+<body>
+
+<main class="screen active" id="screen-menu">
+  <h1>Memory Match</h1>
+  <p class="lead">Turn over two cards. Keep the pairs.</p>
+  <div class="seg">
+    <button type="button" id="mode2" onclick="setMode(2)">2 players</button>
+    <button type="button" id="mode1" onclick="setMode(1)">Solo</button>
+  </div>
+  <form onsubmit="event.preventDefault(); startFromMenu();">
+    <div class="names" id="names">
+      <label><span id="label1">Player 1</span><input id="name1" maxlength="14" autocomplete="off" placeholder="Player 1"></label>
+      <label id="second">Player 2<input id="name2" maxlength="14" autocomplete="off" placeholder="Player 2"></label>
+    </div>
+    <fieldset><legend>Board size</legend><div id="sizes"></div></fieldset>
+    <button class="btn solid start">Deal cards</button>
+  </form>
+  <div class="links" id="soloLinks">
+    <button class="btn" onclick="showScreen('leaderboard')">Leaderboard</button>
+    <button class="btn" onclick="showScreen('achievements')">Achievements</button>
+  </div>
+</main>
+
+<section class="screen" id="screen-game">
+  <div class="bar">
+    <button class="btn" onclick="backToMenu()">Menu</button>
+    <span class="spacer"></span>
+    <button class="btn" id="soundBtn" onclick="toggleSound()"></button>
+    <button class="btn" id="pauseBtn" onclick="pauseGame()">Pause</button>
+    <button class="btn" onclick="startGame()">Restart</button>
+  </div>
+  <div id="hud"></div>
+  <div class="status" id="status" aria-live="polite"></div>
+  <div class="board" id="board" role="group" aria-label="Cards"></div>
+</section>
+
+<section class="screen" id="screen-leaderboard">
+  <div class="bar"><button class="btn" onclick="backToMenu()">Menu</button><h2>Solo leaderboard</h2></div>
+  <div class="tabs" id="lbTabs"></div>
+  <div id="lbTable"></div>
+</section>
+
+<section class="screen" id="screen-achievements">
+  <div class="bar"><button class="btn" onclick="backToMenu()">Menu</button><h2>Solo achievements</h2></div>
+  <div id="achList"></div>
+</section>
+
+<div class="overlay" id="pauseModal"><div class="modal">
+  <h2>Paused</h2><p>The timer is stopped.</p>
+  <div class="row"><button class="btn solid" onclick="resumeGame()">Resume</button><button class="btn" onclick="backToMenu()">Menu</button></div>
+</div></div>
+
+<div class="overlay" id="endModal"><div class="modal" role="dialog" aria-labelledby="endTitle">
+  <h2 id="endTitle"></h2><p id="endText"></p>
+  <div class="row"><button class="btn solid" id="againBtn" onclick="startGame()">Play again</button><button class="btn" onclick="backToMenu()">Menu</button></div>
+</div></div>
+
+<script>
+const SIZES = {
+  easy:{name:'Easy',cols:5,rows:4}, medium:{name:'Medium',cols:6,rows:5},
+  hard:{name:'Hard',cols:8,rows:6}, extreme:{name:'Extreme',cols:10,rows:8}
+};
+for (const s of Object.values(SIZES)) s.pairs = s.cols*s.rows/2;
+const SYMBOLS = ['🍎','🍌','🍇','🍓','🍉','🍒','🍑','🥝','🍍','🥥','🥑','🌽','🍄','🌶️','🥕','🍅',
+  '🐶','🐱','🐼','🦊','🦁','🐸','🐵','🦄','🐙','🦋','🐢','🐳','🦉','🐝','🦀','🐞',
+  '⚽','🏀','🎾','🎲','🎸','🚀','🎈','🎯','🎁','🏆','💎','🔔','⭐','🌙','🔥','⚡'];
+const ACHIEVEMENTS = [
+  ['first_match','First Match', ()=>true],
+  ['perfect_start','Perfect Start', g=>g.moves===g.pairs],
+  ['speed_memory','Speed Memory', g=>g.time<=g.pairs*4],
+  ['hard_challenger','Hard Challenger', g=>g.size==='hard'],
+  ['memory_master','Memory Master', g=>g.size==='extreme'],
+  ['consistent_player','Consistent Player', g=>g.completed>=5]
+];
+const $ = id=>document.getElementById(id);
+const load = (k,f)=>{ try{ const v=localStorage.getItem(k); return v===null?f:JSON.parse(v); }catch(e){ return f; } };
+const save = (k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} };
+const esc = s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+let mode = load('mm_mode',2), size='easy', soundOn=load('mm_sound',true);
+let names = load('mm_players',['','']);
+let wins = [0,0], starter = 0, game = null, lbTab='easy';
+
+/* sound */
+let actx;
+function beep(freq,dur,delay=0){
+  if(!soundOn) return;
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    const o=actx.createOscillator(), g=actx.createGain(), t=actx.currentTime+delay;
+    o.type='triangle'; o.frequency.value=freq; g.gain.setValueAtTime(.12,t);
+    g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+dur);
+  }catch(e){}
+}
+function toggleSound(){ soundOn=!soundOn; save('mm_sound',soundOn); soundLabel(); beep(500,.08); }
+function soundLabel(){ $('soundBtn').textContent = soundOn?'Sound on':'Sound off'; }
+
+/* menu */
+function setMode(m){
+  mode=m; save('mm_mode',m);
+  $('mode1').setAttribute('aria-pressed',m===1); $('mode2').setAttribute('aria-pressed',m===2);
+  $('second').hidden = m===1; $('names').classList.toggle('one',m===1);
+  $('label1').textContent = m===1?'Your name':'Player 1';
+  $('soloLinks').hidden = m===2;
+}
+function startFromMenu(){
+  const next = [$('name1').value.trim(), $('name2').value.trim()];
+  if(next[0]!==names[0] || next[1]!==names[1]){ wins=[0,0]; starter=0; }
+  names = next; save('mm_players',names);
+  size = document.querySelector('input[name="size"]:checked').value;
+  startGame();
+}
+const playerName = i => names[i] || 'Player '+(i+1);
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id==='screen-'+id));
+  if(id==='leaderboard') drawLeaderboard();
+  if(id==='achievements') drawAchievements();
+}
+function closeModals(){ document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('active')); }
+function endCurrent(){
+  if(!game) return;
+  clearInterval(game.timer); game.timeouts.forEach(clearTimeout); game=null;
+}
+function backToMenu(){ endCurrent(); closeModals(); showScreen('menu'); }
+
+/* game */
+function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a; }
+function startGame(){
+  endCurrent(); closeModals();
+  const pairs = SIZES[size].pairs;
+  const picks = shuffle(SYMBOLS.slice()).slice(0,pairs);
+  game = {
+    mode, size, pairs, deck:shuffle([...picks,...picks]), open:[], found:0, moves:0,
+    scores:[0,0], turn:starter, locked:false, paused:false, elapsed:0, since:0, timer:null, timeouts:[]
+  };
+  $('board').innerHTML='';
+  game.deck.forEach((sym,i)=>{
+    const b=document.createElement('button');
+    b.type='button'; b.className='card'; b.setAttribute('aria-label','Card '+(i+1)+', face down');
+    b.innerHTML='<span class="face back"></span><span class="face front" aria-hidden="true">'+sym+'</span>';
+    b.onclick=()=>pick(i);
+    $('board').appendChild(b);
+  });
+  $('pauseBtn').hidden = mode===2;
+  drawHud();
+  say(mode===2 ? playerName(game.turn)+' goes first' : 'Turn over any card');
+  showScreen('game'); fit();
+}
+const later = (fn,ms)=>game.timeouts.push(setTimeout(fn,ms));
+const say = t=>{ $('status').textContent=t; };
+const seconds = ()=>Math.floor((game.elapsed + (game.since?Date.now()-game.since:0))/1000);
+const clock = s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+const soloScore = ()=>Math.max(0, game.pairs*100 - seconds() - Math.max(0,game.moves-game.pairs)*10);
+
+function drawHud(){
+  if(game.mode===2){
+    $('hud').innerHTML = '<div class="players">'+[0,1].map(i=>
+      `<div class="player ${i?'two':''} ${game.turn===i?'turn':''}">
+        <div class="who"><div class="name">${esc(playerName(i))}</div><div class="wins">Games won: ${wins[i]}</div></div>
+        <div class="pts" aria-label="pairs">${game.scores[i]}</div></div>`).join('')+'</div>';
+  }else{
+    $('hud').innerHTML = `<div class="solo">
+      <div><b id="time">${clock(seconds())}</b><span>Time</span></div>
+      <div><b id="score">${soloScore()}</b><span>Score</span></div>
+      <div><b>${game.moves}</b><span>Moves</span></div>
+      <div><b>${game.found}/${game.pairs}</b><span>Pairs</span></div></div>`;
+  }
+}
+function tick(){ $('time').textContent=clock(seconds()); $('score').textContent=soloScore(); }
+function runTimer(){ game.since=Date.now(); game.timer=setInterval(tick,250); }
+function stopTimer(){ if(game.since){ game.elapsed+=Date.now()-game.since; game.since=0; } clearInterval(game.timer); }
+function pauseGame(){ if(!game||!game.since) return; stopTimer(); game.paused=true; $('pauseModal').classList.add('active'); }
+function resumeGame(){ game.paused=false; runTimer(); closeModals(); }
+
+function pick(i){
+  const el = $('board').children[i];
+  if(!game || game.locked || game.paused || el.classList.contains('flipped')) return;
+  if(game.mode===1 && !game.since) runTimer();
+  el.classList.add('flipped');
+  el.setAttribute('aria-label','Card '+(i+1)+', '+game.deck[i]);
+  game.open.push(i); beep(440,.08);
+  if(game.open.length<2) return;
+
+  game.locked=true; game.moves++;
+  const [a,b]=game.open, cards=[$('board').children[a],$('board').children[b]];
+  if(game.deck[a]===game.deck[b]){
+    game.found++; game.scores[game.turn]++;
+    later(()=>{
+      cards.forEach(c=>{ c.classList.add('gone'); c.disabled=true; });
+      beep(660,.12); beep(880,.16,.09);
+      game.open=[]; game.locked=false; drawHud();
+      if(game.found===game.pairs){ game.locked=true; if(game.mode===1) stopTimer(); later(finish,600); }
+      else say(game.mode===2 ? 'Pair! '+playerName(game.turn)+' goes again' : 'Pair!');
+    },550);
+  }else{
+    drawHud();
+    later(()=>{ cards.forEach(c=>c.classList.add('miss')); say('No match'); beep(170,.2); },350);
+    later(()=>{
+      cards.forEach((c,k)=>{ c.classList.remove('flipped','miss'); c.setAttribute('aria-label','Card '+((k?b:a)+1)+', face down'); });
+      game.open=[]; game.locked=false;
+      if(game.mode===2){ game.turn=1-game.turn; say(playerName(game.turn)+"'s turn"); }
+      else say('');
+      drawHud();
+    },1200);
+  }
+}
+
+function finish(){
+  let title, text;
+  if(game.mode===2){
+    const [x,y]=game.scores;
+    if(x===y){ title="It's a draw"; text=`${x} pairs each.`; }
+    else{
+      const w=x>y?0:1; wins[w]++;
+      title=playerName(w)+' wins';
+      text=`${game.scores[w]} pairs to ${game.scores[1-w]}.`;
+    }
+    text+=`\nGames won: ${playerName(0)} ${wins[0]}, ${playerName(1)} ${wins[1]}`;
+    starter=1-starter;
+    drawHud();
+  }else{
+    const g={size:game.size, pairs:game.pairs, moves:game.moves, time:seconds()};
+    const score=soloScore(), board=load('mm_leaderboard',{}), list=board[g.size]||[];
+    list.push({name:names[0]||'Player', score, time:g.time, moves:g.moves, date:new Date().toISOString().slice(0,10)});
+    board[g.size]=list.sort((a,b)=>b.score-a.score||a.time-b.time||a.moves-b.moves).slice(0,10);
+    save('mm_leaderboard',board);
+    const stats=load('mm_stats',{gamesCompleted:0}); stats.gamesCompleted++; save('mm_stats',stats);
+    g.completed=stats.gamesCompleted;
+    const have=load('mm_achievements',[]);
+    const fresh=ACHIEVEMENTS.filter(([id,,ok])=>!have.includes(id)&&ok(g));
+    save('mm_achievements',have.concat(fresh.map(a=>a[0])));
+    title='Board cleared';
+    text=`Score ${score} in ${clock(g.time)}\n${g.moves} moves, ${Math.round(g.pairs/g.moves*100)}% accuracy`;
+    if(fresh.length) text+='\nUnlocked: '+fresh.map(a=>a[1]).join(', ');
+  }
+  say('');
+  $('endTitle').textContent=title; $('endText').textContent=text;
+  $('endModal').classList.add('active'); $('againBtn').focus();
+  [523,659,784,1047].forEach((f,i)=>beep(f,.2,i*.11));
+}
+
+/* size the cards so the whole board fits on screen */
+function fit(){
+  if(!game) return;
+  const board=$('board'); let {cols,rows}=SIZES[game.size];
+  const W=Math.min(innerWidth,920)-32;
+  const H=Math.max(260, innerHeight-board.getBoundingClientRect().top-scrollY-24);
+  if(H>W && cols>rows) [cols,rows]=[rows,cols];
+  const gap=cols>6?4:8;
+  const w=Math.floor(Math.max(28, Math.min(110, (W-gap*(cols-1))/cols, (H-gap*(rows-1))/rows*.75)));
+  board.style.setProperty('--gap',gap+'px');
+  board.style.setProperty('--sym',Math.round(w*.58)+'px');
+  board.style.gridTemplateColumns=`repeat(${cols},${w}px)`;
+}
+addEventListener('resize',fit);
+
+/* solo records */
+function drawLeaderboard(){
+  $('lbTabs').innerHTML=Object.entries(SIZES).map(([k,s])=>`<button class="btn" aria-pressed="${k===lbTab}" onclick="lbTab='${k}';drawLeaderboard()">${s.name}</button>`).join('');
+  const list=load('mm_leaderboard',{})[lbTab]||[];
+  $('lbTable').innerHTML=list.length
+    ? '<table><tr><th>Name</th><th>Score</th><th>Time</th><th>Moves</th></tr>'+list.map(r=>`<tr><td>${esc(r.name)}</td><td>${Number(r.score)}</td><td>${clock(Number(r.time))}</td><td>${Number(r.moves)}</td></tr>`).join('')+'</table>'
+    : '<p class="lead">No scores yet. Finish a solo game to add one.</p>';
+}
+function drawAchievements(){
+  const have=load('mm_achievements',[]);
+  $('achList').innerHTML=ACHIEVEMENTS.map(([id,label])=>`<div class="ach ${have.includes(id)?'':'locked'}"><span>${label}</span><span>${have.includes(id)?'Unlocked':'Locked'}</span></div>`).join('');
+}
+
+$('sizes').innerHTML=Object.entries(SIZES).map(([k,s])=>`<label class="size"><input type="radio" name="size" value="${k}" ${k==='easy'?'checked':''}><b>${s.name}</b><span>${s.pairs} pairs</span></label>`).join('');
+$('name1').value=names[0]; $('name2').value=names[1];
+setMode(mode); soundLabel();
+</script>
+</body>
+</html>
